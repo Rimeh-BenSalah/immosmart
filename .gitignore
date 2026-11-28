@@ -29,3 +29,6 @@ Thumbs.db
 # Photos envoyées par les utilisateurs
 backend/uploads/*
 !backend/uploads/.gitkeep
+
+# Runner GitHub Actions local
+actions-runner/
