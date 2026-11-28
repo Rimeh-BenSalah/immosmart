@@ -9,6 +9,41 @@ permissions:
   contents: read
 
 jobs:
+  # Matrice de tests Backend : Java 17 et Java 21
+  backend-matrix:
+    name: Tests Backend Java ${{ matrix.java-version }}
+    runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        java-version: ['17', '21']
+
+    steps:
+      - name: Recuperer le code
+        uses: actions/checkout@v4
+
+      - name: Installer Java
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: ${{ matrix.java-version }}
+          cache: maven
+          cache-dependency-path: backend/pom.xml
+
+      - name: Executer les tests Backend
+        run: mvn -B test
+        working-directory: backend
+
+      - name: Publier le rapport Backend
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: rapport-backend-java-${{ matrix.java-version }}
+          path: backend/target/surefire-reports/
+          if-no-files-found: warn
+          retention-days: 7
+
+  # Tests Frontend
   tests:
     name: Tests Backend et Frontend
     runs-on: ubuntu-latest
@@ -17,20 +52,6 @@ jobs:
       - name: Recuperer le code
         uses: actions/checkout@v4
 
-      # Tests Backend
-      - name: Installer Java 17
-        uses: actions/setup-java@v4
-        with:
-          distribution: temurin
-          java-version: '17'
-          cache: maven
-          cache-dependency-path: backend/pom.xml
-
-      - name: Executer les tests Backend
-        run: mvn -B test
-        working-directory: backend
-
-      # Tests Frontend
       - name: Installer Node.js 22
         uses: actions/setup-node@v4
         with:
@@ -48,31 +69,29 @@ jobs:
           npm test -- --watch=false --browsers=ChromeHeadless 2>&1 | tee frontend-test.log
         working-directory: frontend
 
-      # Sauvegarder les rapports meme si les tests echouent
-      - name: Publier les rapports de tests
+      - name: Publier le rapport Frontend
         if: always()
         uses: actions/upload-artifact@v4
         with:
-          name: rapports-tests
-          path: |
-            backend/target/surefire-reports/
-            frontend/frontend-test.log
+          name: rapport-frontend
+          path: frontend/frontend-test.log
           if-no-files-found: warn
           retention-days: 7
 
+  # Construction uniquement si tous les tests réussissent
   build-images:
     name: Construction des images Docker
     runs-on: ubuntu-latest
-    needs: tests
+    needs:
+      - tests
+      - backend-matrix
 
     steps:
       - name: Recuperer le code
         uses: actions/checkout@v4
 
       - name: Construire image Backend
-        run: |
-          docker build -t immosmart-backend:${{ github.sha }} ./backend
+        run: docker build -t immosmart-backend:${{ github.sha }} ./backend
 
       - name: Construire image Frontend
-        run: |
-          docker build -t immosmart-frontend:${{ github.sha }} ./frontend
+        run: docker build -t immosmart-frontend:${{ github.sha }} ./frontend
