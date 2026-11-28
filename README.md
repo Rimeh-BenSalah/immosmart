@@ -1,103 +1,105 @@
-# ImmoSmart
+# ImmoSmart — Chaîne DevOps
 
-Plateforme web de gestion et de consultation d'annonces immobilières, réalisée dans le cadre du projet de fin de module DevOps à l'ISET.
+ImmoSmart est une plateforme web de gestion et de consultation d'annonces immobilières, réalisée dans le cadre du projet de fin de module DevOps à l'ISET.
 
-## 1. Architecture du projet
+Technologies utilisées : Angular, Spring Boot 3.5, Java 17, MySQL 8.0, Docker, Docker Compose et GitHub Actions.
 
-Le projet repose sur trois composants :
+## 1. Présentation du projet
 
-| Composant | Technologie | Port |
-|---|---|---|
-| Frontend | Angular | 4200 |
-| Backend | Spring Boot 3.5, Java 17, Maven | 8081 |
-| Base de données | MySQL 8.0 | 3306 (interne Docker) |
+ImmoSmart repose sur trois composants principaux :
 
-### Structure du projet
+- **Frontend :** Angular pour l'interface utilisateur.
+- **Backend :** Spring Boot pour l'API REST et la logique métier.
+- **Base de données :** MySQL pour le stockage des données.
 
-```text
-immosmart/
-├── backend/                  # Application Spring Boot
-│   ├── Dockerfile
-│   └── src/
-├── frontend/                 # Application Angular
-│   ├── Dockerfile
-│   └── src/
-├── db/
-│   └── init.sql              # Initialisation de MySQL
-├── scripts/
-│   └── check-project.sh      # Vérification du projet
-├── .github/
-│   └── workflows/
-│       ├── ci.yml            # Pipeline CI
-│       └── release.yml       # Publication des images
-├── docker-compose.yml        # Environnement local
-└── docker-compose.release.yml # Environnement de test
-```
+La chaîne DevOps automatise les tests, la construction des images Docker, leur publication sur GHCR et le déploiement.
 
-## 2. Prérequis
+## 2. Démarrage en une commande
 
+**Prérequis :**
 - Git
-- Docker
-- Docker Compose (plugin Docker Compose v2)
-- Java 17
-- Maven
-- Node.js 22 et npm
+- Docker Desktop ou Docker Engine
+- Docker Compose v2
 
-## 3. Démarrage avec Docker Compose
-
-### 3.1 Configurer les variables d'environnement
-
-Depuis la racine du projet, définir les variables nécessaires :
+### Cloner le projet
 
 ```bash
-export MYSQL_ROOT_PASSWORD="votre_mot_de_passe_root"
-export MYSQL_APP_PASSWORD="votre_mot_de_passe_application"
-export APP_SECRET="votre_secret_application"
+git clone https://github.com/Rimeh-BenSalah/immosmart.git
+cd immosmart
 ```
 
-Ne jamais publier ces valeurs dans GitHub ou dans le dépôt.
+### Configurer les variables d'environnement
 
-### 3.2 Construire les images locales
+Créer un fichier `.env` à la racine du projet :
+
+```env
+MYSQL_ROOT_PASSWORD=votre_mot_de_passe_root
+MYSQL_APP_PASSWORD=votre_mot_de_passe_application
+APP_SECRET=votre_secret_application
+```
+
+Remplacer les valeurs d'exemple par des valeurs personnelles. Ne jamais publier le fichier `.env` sur GitHub.
+
+### Démarrer l'application
 
 ```bash
-docker build -t immosmart-backend:1.0.0 ./backend
-docker build -t immosmart-frontend:1.0.0 ./frontend
+./scripts/start.sh
 ```
 
-### 3.3 Démarrer l'application
-
-```bash
-docker compose up -d
-```
-
-### 3.4 Vérifier les conteneurs
-
-```bash
-docker compose ps
-```
-
-### 3.5 Accéder à l'application
+### Accès à l'application
 
 - Frontend : http://localhost:4200
 - Backend : http://localhost:8081
 - Santé du Backend : http://localhost:8081/health
 
-Pour arrêter les services sans supprimer les données :
+Vérifier les conteneurs :
 
 ```bash
-docker compose stop
+docker compose ps
 ```
 
-## 4. Tests
+## 3. Architecture du projet
 
-### Backend
+### Schéma de l'architecture
+
+```text
+             UTILISATEUR
+                  |
+                  v
+           FRONTEND ANGULAR
+              Port 4200
+                  |
+                  v
+          BACKEND SPRING BOOT
+              Port 8081
+                  |
+                  v
+              MYSQL 8.0
+          Port 3306 interne
+                  |
+             Volume Docker
+```
+
+### Rôle des composants
+
+| Composant | Technologie | Rôle | Port |
+|---|---|---|---|
+| Frontend | Angular | Interface utilisateur | 4200 |
+| Backend | Spring Boot 3.5 / Java 17 | API REST et logique métier | 8081 |
+| Base de données | MySQL 8.0 | Stockage des données | 3306 (interne Docker) |
+
+Docker Compose orchestre les services. Le Backend attend que MySQL soit opérationnel. Un volume Docker assure la persistance des données.
+
+## 4. Tests et vérification
+
+### Tests Backend
 
 ```bash
 cd backend
 mvn -B test
 ```
 
-### Frontend
+### Tests Frontend
 
 ```bash
 cd frontend
@@ -105,134 +107,140 @@ npm ci
 npm test -- --watch=false --browsers=ChromeHeadless
 ```
 
-### Script de vérification du projet
+### Script de vérification
 
-Depuis la racine :
+Depuis la racine du projet :
 
 ```bash
 bash scripts/check-project.sh
 ```
 
-Le script retourne :
-- `0` si les vérifications réussissent.
-- Une valeur non nulle en cas d'erreur.
+- Code `0` : vérifications réussies.
+- Code différent de `0` : erreur détectée.
 
 ## 5. Intégration continue (CI)
 
-Le workflow GitHub Actions `ci.yml` est déclenché lors de l'ouverture ou de la mise à jour d'une Pull Request vers `main`.
+Le workflow `ci.yml` est déclenché lors de l'ouverture ou de la mise à jour d'une Pull Request vers `main`.
 
-Il réalise les opérations suivantes :
+Étapes du pipeline :
 
 1. Récupération du code source.
-2. Installation de Java 17 et Node.js 22.
-3. Exécution des tests Backend.
-4. Exécution des tests Frontend.
-5. Publication des rapports de tests comme artefacts.
-6. Construction des images Docker après la réussite des tests (`needs`).
+2. Configuration des environnements de test.
+3. Exécution des tests Backend et Frontend.
+4. Publication des rapports de tests comme artefacts.
+5. Construction des images Docker après la réussite des tests grâce à `needs`.
 
-Les images construites pendant la CI servent à vérifier la construction. Elles ne sont pas publiées sur GHCR par ce workflow.
+### Exécutions des pipelines
 
-## 6. Publication des versions Docker
+**Pipeline réussi :**
 
-Le workflow `release.yml` est déclenché lorsqu'un tag commençant par `v` est envoyé sur GitHub.
+https://github.com/Rimeh-BenSalah/immosmart/actions/runs/46147667641
 
-Exemple :
+**Pipeline échoué :**
 
-```bash
-git tag -a v1.0.2 -m "Release ImmoSmart version 1.0.2"
-git push origin v1.0.2
-```
+https://github.com/Rimeh-BenSalah/immosmart/actions/runs/46078441728
 
-Les images sont publiées sur GitHub Container Registry (GHCR) :
+## 6. Publication et déploiement (CD)
 
-- `ghcr.io/rimeh-bensalah/immosmart-backend`
-- `ghcr.io/rimeh-bensalah/immosmart-frontend`
+Le workflow `release.yml` est déclenché lors de l'envoi d'un tag commençant par `v`.
 
-Chaque version possède son propre tag. Les images publiées sont réutilisées pour le déploiement, sans reconstruction.
-
-## 7. Déploiement dans l'environnement de test
-
-Configurer les variables d'environnement nécessaires dans le terminal :
+### Création d'une version
 
 ```bash
-export MYSQL_ROOT_PASSWORD="votre_mot_de_passe_root"
-export MYSQL_APP_PASSWORD="votre_mot_de_passe_application"
-export APP_SECRET="votre_secret_application"
-export APP_VERSION=v1.0.2
+git tag -a v1.0.3 -m "Release ImmoSmart v1.0.3"
+git push origin v1.0.3
 ```
 
-Récupérer les images publiées :
+### Publication sur GHCR
+
+Les images Docker sont publiées sur GitHub Container Registry :
+
+```text
+ghcr.io/rimeh-bensalah/immosmart-backend
+ghcr.io/rimeh-bensalah/immosmart-frontend
+```
+
+Les images publiées sont réutilisées pour le déploiement sans reconstruction.
+
+### Déploiement
+
+Version mise en service : **v1.0.3**
+
+Configurer les variables nécessaires dans `.env`, notamment :
+
+```env
+APP_VERSION=v1.0.3
+```
+
+Récupérer les images et démarrer les services :
 
 ```bash
 docker compose -f docker-compose.release.yml pull
-```
-
-Démarrer ou mettre à jour l'environnement de test :
-
-```bash
 docker compose -f docker-compose.release.yml up -d
 ```
 
-Vérifier les services :
+Vérifier le déploiement :
 
 ```bash
 docker compose -f docker-compose.release.yml ps
-```
-
-Contrôler la santé du Backend :
-
-```bash
 curl -i http://localhost:8081/health
 ```
 
 Le Backend doit retourner HTTP 200 avec un statut `UP` et une base de données `UP`.
 
-Accès :
-- Frontend : http://localhost:4200
-- Backend : http://localhost:8081
+**Pipeline de publication et de déploiement :**
 
-La base de données utilise un volume Docker persistant et son port n'est pas publié sur l'hôte.
+https://github.com/Rimeh-BenSalah/immosmart/actions/runs/46146969539
 
-## 8. Rollback vers une version précédente
+## 7. Rollback
 
-Pour revenir à une version antérieure, modifier la variable `APP_VERSION`.
+Le rollback permet de revenir à une version précédente en cas de problème après un déploiement.
 
-Exemple : revenir de `v1.0.2` à `v1.0.1`.
+Exemple : revenir de `v1.0.3` à `v1.0.1`.
+
+### Étape 1 : sélectionner l'ancienne version
 
 ```bash
 export APP_VERSION=v1.0.1
+```
+
+### Étape 2 : récupérer les images précédentes
+
+```bash
 docker compose -f docker-compose.release.yml pull
+```
+
+### Étape 3 : redémarrer les services
+
+```bash
 docker compose -f docker-compose.release.yml up -d
 ```
 
-Vérifier le retour à l'ancienne version :
+### Étape 4 : vérifier le résultat
 
 ```bash
 docker compose -f docker-compose.release.yml ps
 curl -i http://localhost:8081/health
 ```
 
-Cette opération réutilise les images déjà publiées et conserve le volume de la base de données.
+Le rollback réutilise les images déjà publiées sur GHCR et conserve les données de MySQL grâce au volume Docker persistant.
 
-**Attention :** ne pas utiliser `docker compose down -v` pour effectuer un rollback, car cette commande peut supprimer les volumes persistants.
+**Attention :** ne pas utiliser `docker compose down -v`, car cette commande peut supprimer les volumes persistants.
 
-## 9. Sécurité et bonnes pratiques
+## 8. Correspondance avec la grille d'évaluation
 
-- Aucun mot de passe ou secret ne doit être versionné.
-- Les variables sensibles sont injectées dans les conteneurs via l'environnement.
-- Les images Backend et Frontend utilisent des utilisateurs non privilégiés.
-- Des HEALTHCHECK sont configurés pour contrôler l'état des services.
-- MySQL est accessible uniquement à l'intérieur du réseau Docker.
-- Les données MySQL sont conservées dans un volume persistant.
-- Le code est organisé avec Git, des branches et des Pull Requests.
-
-## 10. Versions publiées
-
-| Version | Description |
+| Exigence | Mise en œuvre dans ImmoSmart |
 |---|---|
-| v1.0.1 | Première version publiée sur GHCR |
-| v1.0.2 | Version avec endpoint de santé détaillé et numéro de version |
+| Git et Pull Requests | Dépôt GitHub, branches, Pull Requests et protection de `main` |
+| Script Bash | `scripts/check-project.sh` avec code de sortie 0 ou non nul |
+| Docker | Dockerfiles, `.dockerignore`, tags explicites, utilisateurs non privilégiés et HEALTHCHECK |
+| Docker Compose | Services Backend, Frontend et MySQL, dépendance avec `service_healthy` et volume persistant |
+| CI | Tests automatisés, rapports comme artefacts et construction conditionnée par `needs` |
+| CD | Tags `vX.Y.Z`, publication des images sur GHCR et déploiement |
+| Rollback | Retour à une version précédente avec les images déjà publiées |
+| Sécurité | Secrets dans `.env`, fichier exclu de Git et port MySQL non publié |
 
-## Auteur et contexte
+---
 
-Projet ImmoSmart - Projet de fin de module DevOps, ISET.
+**Projet ImmoSmart — Projet de fin de module DevOps**
+
