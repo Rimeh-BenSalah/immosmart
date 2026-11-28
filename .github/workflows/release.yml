@@ -11,6 +11,7 @@ permissions:
   packages: write
 
 jobs:
+  # JOB 1 : Publication des images Docker
   publish:
     name: Publier les images Docker sur GHCR
     runs-on: ubuntu-latest
@@ -42,3 +43,68 @@ jobs:
           context: ./frontend
           push: true
           tags: ghcr.io/rimeh-bensalah/immosmart-frontend:${{ github.ref_name }}
+
+  # JOB 2 : Deploiement automatique
+  deploy:
+    name: Deployer en environnement de test
+    runs-on: self-hosted
+    needs: publish
+
+    permissions:
+      contents: read
+      packages: read
+
+    steps:
+      - name: Recuperer le code
+        uses: actions/checkout@v4
+
+      - name: Se connecter a GHCR
+        uses: docker/login-action@v3
+        with:
+          registry: ghcr.io
+          username: ${{ github.actor }}
+          password: ${{ secrets.GITHUB_TOKEN }}
+
+      - name: Deployer la version publiee
+        env:
+          APP_VERSION: ${{ github.ref_name }}
+          MYSQL_ROOT_PASSWORD: ${{ secrets.MYSQL_ROOT_PASSWORD }}
+          MYSQL_APP_PASSWORD: ${{ secrets.MYSQL_APP_PASSWORD }}
+          APP_SECRET: ${{ secrets.APP_SECRET }}
+        run: |
+          set -euo pipefail
+
+          echo "Deploiement de la version $APP_VERSION"
+
+          docker compose \
+            -p projet-immosmart \
+            --project-directory /home/lenovo/projet-immosmart \
+            -f "$GITHUB_WORKSPACE/docker-compose.release.yml" pull
+
+          docker compose \
+            -p projet-immosmart \
+            --project-directory /home/lenovo/projet-immosmart \
+            -f "$GITHUB_WORKSPACE/docker-compose.release.yml" up -d
+
+      - name: Verifier la disponibilite de l'application
+        run: |
+          set -euo pipefail
+
+          for attempt in $(seq 1 30); do
+            if curl -fsS http://localhost:8081/health; then
+              echo
+              echo "Deploiement et health check reussis."
+              exit 0
+            fi
+
+            echo "Application en attente... tentative $attempt/30"
+            sleep 5
+          done
+
+          echo "Echec du health check."
+
+          docker ps \
+            --filter "name=immosmart-" \
+            --format "table {{.Names}}\t{{.Status}}"
+
+          exit 1
