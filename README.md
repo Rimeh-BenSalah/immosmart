@@ -1,6 +1,6 @@
 # ImmoSmart — Chaîne DevOps
 
-ImmoSmart est une plateforme web de gestion et de consultation d'annonces immobilières, réalisée dans le cadre du projet de fin de module DevOps à l'ISET.
+ImmoSmart est une plateforme web de gestion et de consultation d'annonces immobilières.
 
 Technologies utilisées : Angular, Spring Boot 3.5, Java 17, MySQL 8.0, Docker, Docker Compose et GitHub Actions.
 
@@ -242,5 +242,4 @@ Le rollback réutilise les images déjà publiées sur GHCR et conserve les donn
 
 ---
 
-**Projet ImmoSmart — Projet de fin de module DevOps**
 
